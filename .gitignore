@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+wakeword-env/
+__pycache__/
 
 # Build outputs
 dist/

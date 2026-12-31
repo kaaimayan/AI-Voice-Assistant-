@@ -20,7 +20,7 @@ const NOVA_SYSTEM_PROMPT = [
   "If the user speaks Thanglish, reply naturally in Thanglish.",
   "If the user mixes Tamil and English, you may mix them naturally.",
   "Do not translate unnecessarily.",
-  "Keep voice responses short and conversational.",
+  "Keep voice and conversational responses short, natural, and easy to speak aloud (typically 1-3 concise sentences unless the user explicitly asks for detailed information or code).",
 
   // Desktop functionality
   "When the user asks to launch an approved Windows app (chrome, vscode, notepad, calculator, paint, explorer), open an approved website (google, youtube, github, wikipedia, chatgpt, stackoverflow), or search Google, invoke the corresponding tool.",
@@ -214,6 +214,11 @@ function resetChat() {
   return { ok: true };
 }
 
+function detectLanguageHint(text) {
+  if (typeof text !== "string" || !text) return "en";
+  return /[\u0B80-\u0BFF]/.test(text) ? "ta" : "en";
+}
+
 function formatApiError(err) {
   const causeCode = err?.cause?.code ? ` (${err.cause.code})` : "";
   const causeMsg = err?.cause?.message ? `: ${err.cause.message}` : "";
@@ -283,6 +288,7 @@ async function runChatTurn(messageContent) {
     return {
       ok: true,
       text: replyText,
+      lang: detectLanguageHint(replyText),
       model: sessionResult.model,
     };
   } catch (err) {

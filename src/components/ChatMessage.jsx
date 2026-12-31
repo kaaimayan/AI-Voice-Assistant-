@@ -3,8 +3,15 @@ import { motion } from "motion/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import "highlight.js/styles/github.css";
-import { Copy, Check, RefreshCw, ThumbsUp, ThumbsDown } from "lucide-react";
+import "highlight.js/styles/tokyo-night-dark.css";
+import {
+  Copy,
+  Check,
+  RefreshCw,
+  ThumbsUp,
+  ThumbsDown,
+  Volume2,
+} from "lucide-react";
 import CodeBlock from "./CodeBlock";
 
 export default function ChatMessage({
@@ -13,6 +20,7 @@ export default function ChatMessage({
   isLoading,
   onRegenerate,
   onFeedback,
+  onSpeakMessage,
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -30,15 +38,28 @@ export default function ChatMessage({
     return (
       <motion.div
         className="message-row is-user"
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24 }}
+        transition={{ duration: 0.22 }}
       >
-        <div className="user-bubble">
+        <article className="turn-card-user">
+          <header className="turn-card-header">
+            <div className="turn-card-author">
+              <span className="user-avatar" aria-hidden="true">
+                U
+              </span>
+              <span className="turn-author-name">You</span>
+            </div>
+            <span className="msg-timestamp tabular-nums">
+              {message.timestamp}
+            </span>
+          </header>
           <div className="markdown-content">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.text}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {message.text}
+            </ReactMarkdown>
           </div>
-        </div>
+        </article>
       </motion.div>
     );
   }
@@ -47,9 +68,9 @@ export default function ChatMessage({
     return (
       <motion.div
         className="message-row is-error"
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24 }}
+        transition={{ duration: 0.22 }}
       >
         <div className="error-card">{message.text}</div>
       </motion.div>
@@ -59,77 +80,100 @@ export default function ChatMessage({
   return (
     <motion.div
       className="message-row is-assistant"
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.26 }}
+      transition={{ duration: 0.24 }}
     >
-      <div className="assistant-message-wrap">
-        <div className="assistant-avatar" aria-hidden="true" />
-        <div className="assistant-body">
-          <div className="markdown-content">
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              rehypePlugins={[rehypeHighlight]}
-              components={{
-                code: CodeBlock,
-              }}
-            >
-              {message.text}
-            </ReactMarkdown>
+      <article className="turn-card-assistant">
+        <header className="turn-card-header">
+          <div className="turn-card-author">
+            <span className="assistant-avatar" aria-hidden="true">
+              N
+            </span>
+            <span className="turn-author-name">NOVA</span>
+            <span className="turn-author-role">Assistant</span>
           </div>
 
-          <div className="message-actions">
-            <button
-              type="button"
-              className="msg-action-btn"
-              onClick={handleCopy}
-              title="Copy response"
-            >
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-
-            {isLastAssistant && (
+          <div className="turn-header-right">
+            {onSpeakMessage && (
               <button
                 type="button"
                 className="msg-action-btn"
-                onClick={() => onRegenerate(message.id)}
-                disabled={isLoading}
-                title="Regenerate response"
+                onClick={() => onSpeakMessage(message.text, message.lang)}
+                title="Play voice reply"
+                aria-label="Play voice reply"
               >
-                <RefreshCw size={13} />
-                Regenerate
+                <Volume2 size={13} />
+                Play
               </button>
             )}
-
-            <button
-              type="button"
-              className={`msg-action-btn ${
-                message.feedback === "up" ? "is-selected" : ""
-              }`}
-              onClick={() => onFeedback(message.id, "up")}
-              title="Helpful"
-              aria-label="Helpful"
-            >
-              <ThumbsUp size={13} />
-            </button>
-
-            <button
-              type="button"
-              className={`msg-action-btn ${
-                message.feedback === "down" ? "is-selected" : ""
-              }`}
-              onClick={() => onFeedback(message.id, "down")}
-              title="Not helpful"
-              aria-label="Not helpful"
-            >
-              <ThumbsDown size={13} />
-            </button>
-
-            <span className="msg-timestamp">{message.timestamp}</span>
+            <span className="msg-timestamp tabular-nums">
+              {message.timestamp}
+            </span>
           </div>
+        </header>
+
+        <div className="markdown-content">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            rehypePlugins={[rehypeHighlight]}
+            components={{
+              code: CodeBlock,
+            }}
+          >
+            {message.text}
+          </ReactMarkdown>
         </div>
-      </div>
+
+        <footer className="message-actions">
+          <button
+            type="button"
+            className="msg-action-btn"
+            onClick={handleCopy}
+            title="Copy response"
+          >
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+            {copied ? "Copied" : "Copy"}
+          </button>
+
+          {isLastAssistant && (
+            <button
+              type="button"
+              className="msg-action-btn"
+              onClick={() => onRegenerate(message.id)}
+              disabled={isLoading}
+              title="Regenerate response"
+            >
+              <RefreshCw size={13} />
+              Regenerate
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={`msg-action-btn ${
+              message.feedback === "up" ? "is-selected" : ""
+            }`}
+            onClick={() => onFeedback(message.id, "up")}
+            title="Helpful"
+            aria-label="Helpful"
+          >
+            <ThumbsUp size={13} />
+          </button>
+
+          <button
+            type="button"
+            className={`msg-action-btn ${
+              message.feedback === "down" ? "is-selected" : ""
+            }`}
+            onClick={() => onFeedback(message.id, "down")}
+            title="Not helpful"
+            aria-label="Not helpful"
+          >
+            <ThumbsDown size={13} />
+          </button>
+        </footer>
+      </article>
     </motion.div>
   );
 }

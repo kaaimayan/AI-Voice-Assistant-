@@ -7,7 +7,6 @@ import {
   PanelLeftClose,
   Bookmark,
   Trash2,
-  Sparkles,
 } from "lucide-react";
 
 export default function Sidebar({
@@ -54,9 +53,16 @@ export default function Sidebar({
           }
         }}
       >
-        <MessageSquare size={14} color={isActive ? "#9270d9" : "#898397"} />
+        <MessageSquare
+          size={13}
+          color={isActive ? "#67E8F9" : "#8FAEC4"}
+          style={{ flexShrink: 0 }}
+        />
         <span className="sidebar-item-title">{conv.title}</span>
-        <div className="sidebar-item-actions" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="sidebar-item-actions"
+          onClick={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             className={`mini-action-btn ${conv.saved ? "is-saved" : ""}`}
@@ -92,12 +98,14 @@ export default function Sidebar({
       <aside className={`sidebar ${isOpen ? "" : "is-collapsed"}`}>
         <div className="sidebar-top">
           <div className="sidebar-brand">
-            <div className="brand-orb-badge">
-              <Sparkles size={16} />
+            <div className="brand-bars" aria-hidden="true">
+              <span className="bar-wide" />
+              <span className="bar-dot" />
+              <span className="bar-dot" />
             </div>
             <div>
-              <div className="brand-name">NOVA</div>
-              <div className="brand-tag">AI Assistant</div>
+              <div className="brand-name">N.O.V.A</div>
+              <div className="brand-tag">Voice HUD</div>
             </div>
           </div>
 
@@ -108,22 +116,22 @@ export default function Sidebar({
             title="Collapse sidebar"
             aria-label="Collapse sidebar"
           >
-            <PanelLeftClose size={17} />
+            <PanelLeftClose size={15} />
           </button>
         </div>
 
         <button type="button" className="new-chat-btn" onClick={onNewChat}>
-          <Plus size={16} />
-          New Chat
+          <Plus size={14} />
+          New Session
         </button>
 
         <div className="sidebar-search">
-          <Search size={14} />
+          <Search size={13} />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search conversations..."
+            placeholder="Search sessions..."
             aria-label="Search conversations"
           />
         </div>
@@ -137,13 +145,13 @@ export default function Sidebar({
           )}
 
           <div>
-            <div className="sidebar-section-label">Recent Conversations</div>
+            <div className="sidebar-section-label">Recent Sessions</div>
             <div className="sidebar-list">
               {recentChats.length > 0 ? (
                 recentChats.map(renderItem)
               ) : (
                 <div className="sidebar-empty">
-                  {query ? "No matching conversations" : "No recent chats"}
+                  {query ? "No matching sessions" : "No recent sessions"}
                 </div>
               )}
             </div>
@@ -154,7 +162,7 @@ export default function Sidebar({
           <div className="profile-chip">
             <div className="profile-avatar">N</div>
             <div className="profile-meta">
-              <div className="profile-name">Desktop Workspace</div>
+              <div className="profile-name">Desktop Core</div>
               <div className="profile-status">
                 {hasApiKey ? modelName : "API key needed"}
               </div>
@@ -165,10 +173,10 @@ export default function Sidebar({
             type="button"
             className="sidebar-icon-btn"
             onClick={onOpenSettings}
-            title="Settings & profile"
-            aria-label="Settings and profile"
+            title="Settings & workspace"
+            aria-label="Settings and workspace"
           >
-            <Settings size={16} />
+            <Settings size={15} />
           </button>
         </div>
       </aside>

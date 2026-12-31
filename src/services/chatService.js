@@ -28,6 +28,59 @@ export async function resetChatSession() {
   return { ok: true };
 }
 
+export async function startWakeWord(options) {
+  if (!window.nova?.startWakeWord) {
+    return {
+      ok: false,
+      available: false,
+      running: false,
+      ready: false,
+      model: null,
+      error: "Electron wake-word IPC bridge not detected.",
+      bridgeMissing: true,
+    };
+  }
+  return window.nova.startWakeWord(options);
+}
+
+export async function stopWakeWord() {
+  if (!window.nova?.stopWakeWord) {
+    return {
+      ok: false,
+      available: false,
+      running: false,
+      ready: false,
+      model: null,
+      error: null,
+      bridgeMissing: true,
+    };
+  }
+  return window.nova.stopWakeWord();
+}
+
+export async function getWakeWordStatus() {
+  if (!window.nova?.getWakeWordStatus) {
+    return {
+      ok: false,
+      available: false,
+      running: false,
+      ready: false,
+      model: null,
+      error: "Electron wake-word IPC bridge not detected.",
+      bridgeMissing: true,
+    };
+  }
+  return window.nova.getWakeWordStatus();
+}
+
+export function onWakeWordEvent(callback) {
+  if (typeof callback !== "function" || !window.nova?.onWakeWordEvent) {
+    return () => {};
+  }
+  const unsubscribe = window.nova.onWakeWordEvent(callback);
+  return typeof unsubscribe === "function" ? unsubscribe : () => {};
+}
+
 export const windowActions = {
   minimizeToOrb: () => window.nova?.minimizeToOrb?.(),
   restore: () => window.nova?.restore?.(),

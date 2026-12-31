@@ -4,6 +4,7 @@ export default function VoiceButton({
   isListening,
   disabled,
   supported,
+  continuousMode = false,
   onClick,
 }) {
   if (!supported) return null;
@@ -16,10 +17,17 @@ export default function VoiceButton({
       }`}
       onClick={onClick}
       disabled={disabled}
-      title={isListening ? "Stop listening" : "Push to talk to NOVA"}
+      title={
+        isListening
+          ? "Stop listening & send"
+          : continuousMode
+          ? "Start live voice session"
+          : "Push to talk to NOVA"
+      }
       aria-label={isListening ? "Stop listening" : "Speak to NOVA"}
     >
-      {isListening ? <MicOff size={17} /> : <Mic size={17} />}
+      {isListening ? <MicOff size={15} /> : <Mic size={15} />}
+      <span>{isListening ? "Stop & Send" : "Speak"}</span>
     </button>
   );
 }

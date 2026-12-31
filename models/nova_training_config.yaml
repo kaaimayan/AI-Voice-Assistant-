@@ -1,0 +1,20 @@
+# openWakeWord Training Config for "Hey NOVA"
+# Upload or paste these values into the openWakeWord automatic training Colab notebook,
+# then place the exported `nova.onnx` file at: models/nova.onnx
+
+model_name: "nova"
+target_phrase:
+  - "hey nova"
+custom_negative_phrases:
+  - "hello nova"
+  - "hey noah"
+  - "nova"
+  - "hey over"
+n_samples: 20000
+n_samples_val: 2000
+tts_batch_size: 50
+augmentation_batch_size: 16
+steps: 10000
+max_negative_weight: 1500
+target_false_positives_per_hour: 0.2
+output_dir: "./nova_custom_model"

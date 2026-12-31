@@ -14,7 +14,7 @@ function stripMarkdownForSpeech(text) {
 
 function splitSpeechChunks(text, maxLen = 180) {
   if (text.length <= maxLen) return [text];
-  const sentences = text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+  const sentences = text.match(/[^.!?\n]+[.!?\n]*\s*/g) || [text];
   const chunks = [];
   let current = "";
 
@@ -28,6 +28,53 @@ function splitSpeechChunks(text, maxLen = 180) {
   }
   if (current.trim()) chunks.push(current.trim());
   return chunks;
+}
+
+const TAMIL_UNICODE_RE = /[\u0B80-\u0BFF]/;
+
+function isTamilSpeech(text, langHint) {
+  if (typeof langHint === "string" && langHint.toLowerCase().startsWith("ta")) {
+    return true;
+  }
+  return Boolean(text && TAMIL_UNICODE_RE.test(text));
+}
+
+function selectPreferredVoice(voices, isTamil) {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+  const normLang = (v) => (v.lang || "").toLowerCase().replace("_", "-");
+
+  if (isTamil) {
+    return (
+      voices.find(
+        (v) =>
+          (normLang(v).startsWith("ta") || /tamil/i.test(v.name)) &&
+          /natural|neural|online|valluvar|kalai|google/i.test(v.name)
+      ) ||
+      voices.find((v) => normLang(v).startsWith("ta-in")) ||
+      voices.find(
+        (v) => normLang(v).startsWith("ta") || /tamil/i.test(v.name)
+      ) ||
+      voices.find((v) => normLang(v).startsWith("en-in")) ||
+      voices.find((v) => normLang(v).startsWith("en")) ||
+      null
+    );
+  }
+
+  return (
+    voices.find(
+      (v) =>
+        normLang(v).startsWith("en-in") &&
+        /natural|neural|online|neerja|prabhat|heera|ravi|google/i.test(v.name)
+    ) ||
+    voices.find(
+      (v) =>
+        normLang(v).startsWith("en") &&
+        /natural|neural|online|aria|jenny|guy|zira|david|google/i.test(v.name)
+    ) ||
+    voices.find((v) => normLang(v).startsWith("en-in")) ||
+    voices.find((v) => normLang(v).startsWith("en")) ||
+    null
+  );
 }
 
 function encodeWav16kBase64(chunks, inputSampleRate) {
@@ -99,10 +146,56 @@ function encodeWav16kBase64(chunks, inputSampleRate) {
   };
 }
 
-export function useVoice({ onAudioCaptured }) {
+export function playWakeChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    const notes = [
+      { freq: 587.33, start: 0, duration: 0.09 },
+      { freq: 880, start: 0.075, duration: 0.14 },
+    ];
+
+    for (const note of notes) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(note.freq, now + note.start);
+      gain.gain.setValueAtTime(0.0001, now + note.start);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + note.start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        now + note.start + note.duration
+      );
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + note.start);
+      osc.stop(now + note.start + note.duration + 0.02);
+    }
+
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 350);
+  } catch {
+    // Ignore audio feedback errors if playback is unavailable
+  }
+}
+
+export function useVoice({
+  onAudioCaptured,
+  onSpeakEnd,
+  onNoSpeechTimeout,
+  continuous,
+  silenceTimeoutMs = 1500,
+  noSpeechTimeoutMs = 6000,
+  speechThreshold = 0.014,
+} = {}) {
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [continuousMode, setContinuousMode] = useState(() => Boolean(continuous));
   const [transcriptPreview, setTranscriptPreview] = useState("");
   const [voiceError, setVoiceError] = useState(null);
   const [audioLevel, setAudioLevel] = useState(0);
@@ -117,10 +210,36 @@ export function useVoice({ onAudioCaptured }) {
   const errorTimerRef = useRef(null);
   const speechTokenRef = useRef(0);
   const voicesRef = useRef([]);
+  const activeUtteranceRef = useRef(null);
   const listeningRef = useRef(false);
+
+  const hasSpeechRef = useRef(false);
+  const lastSpeechAtRef = useRef(0);
+  const autoStopOverrideRef = useRef(null);
+  const autoStopTriggeredRef = useRef(false);
+  const stopListeningRef = useRef(null);
+  const cancelListeningRef = useRef(null);
 
   const onAudioRef = useRef(onAudioCaptured);
   onAudioRef.current = onAudioCaptured;
+  const onSpeakEndRef = useRef(onSpeakEnd);
+  onSpeakEndRef.current = onSpeakEnd;
+  const onNoSpeechTimeoutRef = useRef(onNoSpeechTimeout);
+  onNoSpeechTimeoutRef.current = onNoSpeechTimeout;
+  const continuousModeRef = useRef(continuousMode);
+  continuousModeRef.current = continuousMode;
+  const silenceTimeoutRef = useRef(silenceTimeoutMs);
+  silenceTimeoutRef.current = silenceTimeoutMs;
+  const noSpeechTimeoutRef = useRef(noSpeechTimeoutMs);
+  noSpeechTimeoutRef.current = noSpeechTimeoutMs;
+  const speechThresholdRef = useRef(speechThreshold);
+  speechThresholdRef.current = speechThreshold;
+
+  useEffect(() => {
+    if (typeof continuous === "boolean") {
+      setContinuousMode(continuous);
+    }
+  }, [continuous]);
 
   const micSupported =
     typeof navigator !== "undefined" &&
@@ -175,6 +294,7 @@ export function useVoice({ onAudioCaptured }) {
 
   const stopSpeaking = useCallback(() => {
     speechTokenRef.current += 1;
+    activeUtteranceRef.current = null;
     if (ttsSupported) {
       window.speechSynthesis.cancel();
     }
@@ -182,10 +302,15 @@ export function useVoice({ onAudioCaptured }) {
   }, [ttsSupported]);
 
   const speak = useCallback(
-    (text) => {
-      if (!ttsSupported || !text) return;
+    (text, langHint, onEndOrOptions) => {
+      if (!ttsSupported || !text) return false;
       const clean = stripMarkdownForSpeech(text);
-      if (!clean) return;
+      if (!clean) return false;
+
+      const perCallOnEnd =
+        typeof onEndOrOptions === "function"
+          ? onEndOrOptions
+          : onEndOrOptions?.onEnd;
 
       window.speechSynthesis.cancel();
       const token = ++speechTokenRef.current;
@@ -194,44 +319,65 @@ export function useVoice({ onAudioCaptured }) {
         voicesRef.current.length > 0
           ? voicesRef.current
           : window.speechSynthesis.getVoices();
-      const preferredVoice =
-        voices.find(
-          (v) =>
-            v.lang.startsWith("en") &&
-            /natural|neural|aria|jenny|zira|david|google/i.test(v.name)
-        ) || voices.find((v) => v.lang.startsWith("en"));
+
+      const useTamil = isTamilSpeech(text, langHint);
+      const detectedLang = useTamil ? "ta" : "en";
+      const preferredVoice = selectPreferredVoice(voices, useTamil);
 
       setIsSpeaking(true);
 
+      const finishSpeech = (completed) => {
+        if (token !== speechTokenRef.current) return;
+        activeUtteranceRef.current = null;
+        setIsSpeaking(false);
+        if (completed) {
+          perCallOnEnd?.({ completed: true, lang: detectedLang });
+          onSpeakEndRef.current?.({ completed: true, lang: detectedLang });
+        }
+      };
+
       const speakNext = (index) => {
-        if (token !== speechTokenRef.current || index >= chunks.length) {
-          if (token === speechTokenRef.current) {
-            setIsSpeaking(false);
-          }
+        if (token !== speechTokenRef.current) return;
+        if (index >= chunks.length) {
+          finishSpeech(true);
           return;
         }
 
         const utterance = new SpeechSynthesisUtterance(chunks[index]);
-        utterance.rate = 1.02;
-        utterance.pitch = 1.0;
+        activeUtteranceRef.current = utterance;
+        utterance.lang = preferredVoice?.lang || (useTamil ? "ta-IN" : "en-IN");
+        utterance.rate = useTamil ? 0.96 : 1.02;
+        utterance.pitch = useTamil ? 1.02 : 1.0;
         if (preferredVoice) {
           utterance.voice = preferredVoice;
         }
 
         utterance.onend = () => speakNext(index + 1);
-        utterance.onerror = () => {
-          if (token === speechTokenRef.current) {
-            setIsSpeaking(false);
-          }
+        utterance.onerror = (event) => {
+          const cancelled =
+            event?.error === "canceled" || event?.error === "interrupted";
+          finishSpeech(!cancelled);
         };
 
         window.speechSynthesis.speak(utterance);
       };
 
       speakNext(0);
+      return true;
     },
     [ttsSupported]
   );
+
+  const cancelListening = useCallback(() => {
+    listeningRef.current = false;
+    autoStopOverrideRef.current = null;
+    autoStopTriggeredRef.current = false;
+    hasSpeechRef.current = false;
+    pcmChunksRef.current = [];
+    cleanupAudioNodes();
+    setIsListening(false);
+    setTranscriptPreview("");
+  }, [cleanupAudioNodes]);
 
   const stopListening = useCallback(() => {
     if (!listeningRef.current) return;
@@ -241,6 +387,9 @@ export function useVoice({ onAudioCaptured }) {
     const chunks = pcmChunksRef.current;
     const sampleRate = sampleRateRef.current;
     pcmChunksRef.current = [];
+    autoStopOverrideRef.current = null;
+    autoStopTriggeredRef.current = false;
+    hasSpeechRef.current = false;
 
     cleanupAudioNodes();
     setIsListening(false);
@@ -268,74 +417,143 @@ export function useVoice({ onAudioCaptured }) {
     });
   }, [cleanupAudioNodes, showVoiceError]);
 
-  const startListening = useCallback(async () => {
-    if (!micSupported) {
-      showVoiceError("Microphone recording is not available on this device.");
-      return;
-    }
+  stopListeningRef.current = stopListening;
+  cancelListeningRef.current = cancelListening;
 
-    stopSpeaking();
-    setVoiceError(null);
-
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          channelCount: 1,
-        },
-      });
-    } catch (err) {
-      showVoiceError(
-        err?.name === "NotAllowedError"
-          ? "Microphone permission was denied."
-          : "Could not access your microphone."
-      );
-      return;
-    }
-
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const audioCtx = new AudioCtx();
-    if (audioCtx.state === "suspended") {
-      await audioCtx.resume().catch(() => {});
-    }
-
-    streamRef.current = stream;
-    audioCtxRef.current = audioCtx;
-    sampleRateRef.current = audioCtx.sampleRate || 48000;
-    pcmChunksRef.current = [];
-    recordStartRef.current = Date.now();
-
-    const source = audioCtx.createMediaStreamSource(stream);
-    const processor = audioCtx.createScriptProcessor(4096, 1, 1);
-    const silentGain = audioCtx.createGain();
-    silentGain.gain.value = 0;
-
-    processor.onaudioprocess = (event) => {
-      if (!listeningRef.current) return;
-      const input = event.inputBuffer.getChannelData(0);
-      pcmChunksRef.current.push(new Float32Array(input));
-
-      let sumSq = 0;
-      for (let i = 0; i < input.length; i++) {
-        sumSq += input[i] * input[i];
+  const startListening = useCallback(
+    async (maybeOptions) => {
+      if (listeningRef.current) return;
+      if (!micSupported) {
+        showVoiceError("Microphone recording is not available on this device.");
+        return;
       }
-      const rms = Math.sqrt(sumSq / input.length);
-      setAudioLevel(Math.min(1, rms * 8));
-    };
 
-    source.connect(processor);
-    processor.connect(silentGain);
-    silentGain.connect(audioCtx.destination);
+      const hasExplicitAutoStop =
+        maybeOptions &&
+        typeof maybeOptions === "object" &&
+        "autoStop" in maybeOptions &&
+        typeof maybeOptions.autoStop === "boolean";
+      autoStopOverrideRef.current = hasExplicitAutoStop
+        ? maybeOptions.autoStop
+        : null;
 
-    sourceRef.current = source;
-    processorRef.current = processor;
-    listeningRef.current = true;
-    setIsListening(true);
-    setTranscriptPreview("Click mic to send");
-  }, [micSupported, showVoiceError, stopSpeaking]);
+      stopSpeaking();
+      setVoiceError(null);
+
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+          },
+        });
+      } catch (err) {
+        showVoiceError(
+          err?.name === "NotAllowedError"
+            ? "Microphone permission was denied."
+            : "Could not access your microphone."
+        );
+        return;
+      }
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") {
+        await audioCtx.resume().catch(() => {});
+      }
+
+      streamRef.current = stream;
+      audioCtxRef.current = audioCtx;
+      sampleRateRef.current = audioCtx.sampleRate || 48000;
+      pcmChunksRef.current = [];
+      recordStartRef.current = Date.now();
+      hasSpeechRef.current = false;
+      lastSpeechAtRef.current = 0;
+      autoStopTriggeredRef.current = false;
+
+      const source = audioCtx.createMediaStreamSource(stream);
+      const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      const silentGain = audioCtx.createGain();
+      silentGain.gain.value = 0;
+
+      processor.onaudioprocess = (event) => {
+        if (!listeningRef.current) return;
+        const input = event.inputBuffer.getChannelData(0);
+        pcmChunksRef.current.push(new Float32Array(input));
+
+        let sumSq = 0;
+        let chunkPeak = 0;
+        for (let i = 0; i < input.length; i++) {
+          const sample = input[i];
+          sumSq += sample * sample;
+          const abs = sample < 0 ? -sample : sample;
+          if (abs > chunkPeak) chunkPeak = abs;
+        }
+        const rms = Math.sqrt(sumSq / input.length);
+        setAudioLevel(Math.min(1, rms * 8));
+
+        const shouldAutoStop =
+          autoStopOverrideRef.current !== null
+            ? autoStopOverrideRef.current
+            : continuousModeRef.current;
+
+        const now = Date.now();
+        const isSpeechFrame =
+          rms >= speechThresholdRef.current || chunkPeak >= 0.035;
+
+        if (isSpeechFrame) {
+          if (!hasSpeechRef.current) {
+            hasSpeechRef.current = true;
+            if (shouldAutoStop) {
+              setTranscriptPreview("Listening... (auto-sends on pause)");
+            }
+          }
+          lastSpeechAtRef.current = now;
+        } else if (
+          shouldAutoStop &&
+          hasSpeechRef.current &&
+          !autoStopTriggeredRef.current &&
+          now - lastSpeechAtRef.current >= silenceTimeoutRef.current
+        ) {
+          autoStopTriggeredRef.current = true;
+          setTimeout(() => stopListeningRef.current?.(), 0);
+        } else if (
+          shouldAutoStop &&
+          !hasSpeechRef.current &&
+          !autoStopTriggeredRef.current &&
+          noSpeechTimeoutRef.current > 0 &&
+          now - recordStartRef.current >= noSpeechTimeoutRef.current
+        ) {
+          autoStopTriggeredRef.current = true;
+          setTimeout(() => {
+            cancelListeningRef.current?.();
+            onNoSpeechTimeoutRef.current?.();
+          }, 0);
+        }
+      };
+
+      source.connect(processor);
+      processor.connect(silentGain);
+      silentGain.connect(audioCtx.destination);
+
+      sourceRef.current = source;
+      processorRef.current = processor;
+      listeningRef.current = true;
+      setIsListening(true);
+
+      const willAutoStop =
+        autoStopOverrideRef.current !== null
+          ? autoStopOverrideRef.current
+          : continuousModeRef.current;
+      setTranscriptPreview(
+        willAutoStop ? "Listening... speak now" : "Click mic to send"
+      );
+    },
+    [micSupported, showVoiceError, stopSpeaking]
+  );
 
   const toggleListening = useCallback(() => {
     if (listeningRef.current) {
@@ -361,11 +579,14 @@ export function useVoice({ onAudioCaptured }) {
     isSpeaking,
     autoSpeak,
     setAutoSpeak,
+    continuousMode,
+    setContinuousMode,
     transcriptPreview,
     voiceError,
     audioLevel,
     startListening,
     stopListening,
+    cancelListening,
     toggleListening,
     speak,
     stopSpeaking,

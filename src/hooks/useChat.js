@@ -15,6 +15,13 @@ function formatTime() {
   });
 }
 
+function detectLangHint(text, explicitLang) {
+  if (typeof explicitLang === "string" && explicitLang.trim()) {
+    return explicitLang.trim();
+  }
+  return /[\u0B80-\u0BFF]/.test(text || "") ? "ta" : "en";
+}
+
 function createEmptyConversation() {
   return {
     id: `conv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -220,11 +227,13 @@ export function useChat() {
         const result = await sendChatMessage(promptForAI);
 
         if (result.ok) {
+          const lang = detectLangHint(result.text, result.lang);
           setOrbPhase("responding");
           const assistantMessage = {
             id: `${Date.now()}-nova`,
             role: "assistant",
             text: result.text,
+            lang,
             timestamp: formatTime(),
             feedback: null,
           };
@@ -240,7 +249,7 @@ export function useChat() {
             )
           );
           scheduleIdle(1500);
-          return { ok: true, text: result.text };
+          return { ok: true, text: result.text, lang };
         } else {
           setOrbPhase("error");
           const errMessage = {
@@ -285,7 +294,9 @@ export function useChat() {
 
   const sendVoiceMessage = useCallback(
     async ({ base64Audio, mimeType, durationSec }) => {
-      if (!base64Audio) return { ok: false };
+      if (!base64Audio) {
+        return { ok: false, text: null, transcript: null, lang: null };
+      }
 
       const targetConvId = activeConversation.id;
       const userMsgId = `${Date.now()}-user`;
@@ -316,6 +327,7 @@ export function useChat() {
           typeof result.transcript === "string" && result.transcript.trim()
             ? result.transcript.trim()
             : null;
+        const lang = detectLangHint(result.text || recognized, result.lang);
 
         if (result.ok) {
           setOrbPhase("responding");
@@ -323,6 +335,7 @@ export function useChat() {
             id: `${Date.now()}-nova`,
             role: "assistant",
             text: result.text,
+            lang,
             timestamp: formatTime(),
             feedback: null,
           };
@@ -344,8 +357,11 @@ export function useChat() {
                     m.id === userMsgId
                       ? {
                           ...m,
-                          text: recognized ? `🎙️ "${recognized}"` : `🎙️ Voice message (${durationSec || 1}s)`,
+                          text: recognized
+                            ? `🎙️ "${recognized}"`
+                            : `🎙️ Voice message (${durationSec || 1}s)`,
                           promptText: recognized || undefined,
+                          transcript: recognized || undefined,
                         }
                       : m
                   ),
@@ -355,7 +371,7 @@ export function useChat() {
             })
           );
           scheduleIdle(1500);
-          return { ok: true, text: result.text, transcript: recognized };
+          return { ok: true, text: result.text, transcript: recognized, lang };
         }
 
         setOrbPhase("error");
@@ -376,7 +392,12 @@ export function useChat() {
                       .filter((m) => !(m.id === userMsgId && !recognized))
                       .map((m) =>
                         m.id === userMsgId && recognized
-                          ? { ...m, text: `🎙️ "${recognized}"` }
+                          ? {
+                              ...m,
+                              text: `🎙️ "${recognized}"`,
+                              promptText: recognized,
+                              transcript: recognized,
+                            }
                           : m
                       ),
                     errMessage,
@@ -386,7 +407,13 @@ export function useChat() {
           )
         );
         scheduleIdle(1800);
-        return { ok: false, error: result.error };
+        return {
+          ok: false,
+          text: null,
+          transcript: recognized,
+          lang,
+          error: result.error,
+        };
       } catch (err) {
         setOrbPhase("error");
         const errMessage = {
@@ -410,7 +437,13 @@ export function useChat() {
           )
         );
         scheduleIdle(1800);
-        return { ok: false, error: err?.message };
+        return {
+          ok: false,
+          text: null,
+          transcript: null,
+          lang: null,
+          error: err?.message,
+        };
       } finally {
         setIsLoading(false);
       }

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Paperclip, SendHorizontal, Loader2, X } from "lucide-react";
+import { Paperclip, SendHorizontal, Loader2, X, Square } from "lucide-react";
 import VoiceButton from "./VoiceButton";
 
 export default function MessageInput({
@@ -9,7 +9,12 @@ export default function MessageInput({
   disabled,
   micSupported,
   isListening,
+  isSpeaking,
+  activeVoiceSession,
+  continuousMode,
+  onToggleContinuous,
   onToggleListening,
+  onManualStop,
 }) {
   const [value, setValue] = useState("");
   const [attachments, setAttachments] = useState([]);
@@ -21,7 +26,7 @@ export default function MessageInput({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 130)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   };
 
   const handleSubmit = () => {
@@ -71,10 +76,12 @@ export default function MessageInput({
     !isLoading &&
     !disabled;
 
+  const showStopButton = isListening || isSpeaking || activeVoiceSession;
+
   return (
     <div className="composer-outer">
       <form
-        className="composer-card"
+        className={`composer-card ${isListening ? "is-listening" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           handleSubmit();
@@ -117,7 +124,7 @@ export default function MessageInput({
             title="Attach text or code file"
             aria-label="Attach file"
           >
-            <Paperclip size={17} />
+            <Paperclip size={16} />
           </button>
 
           <textarea
@@ -132,17 +139,33 @@ export default function MessageInput({
             onKeyDown={handleKeyDown}
             placeholder={
               disabled
-                ? "Add GEMINI_API_KEY in .env to start chatting..."
+                ? "Add GEMINI_API_KEY in .env to start..."
                 : isListening
-                ? "Listening... speak now, then click mic to send"
+                ? continuousMode
+                  ? 'Listening... speak naturally (auto-sends on pause, or say "Stop NOVA")'
+                  : "Listening... click Stop & Send when finished"
                 : "Message or speak to NOVA..."
             }
             disabled={isLoading || disabled}
           />
 
+          {showStopButton && (
+            <button
+              type="button"
+              className="composer-stop-btn"
+              onClick={onManualStop}
+              title="Stop voice session and return to standby"
+              aria-label="End voice session"
+            >
+              <Square size={11} fill="currentColor" />
+              <span>Stop</span>
+            </button>
+          )}
+
           <VoiceButton
             supported={micSupported}
             isListening={isListening}
+            continuousMode={continuousMode}
             disabled={isLoading || disabled}
             onClick={onToggleListening}
           />
@@ -151,15 +174,15 @@ export default function MessageInput({
             type="submit"
             className="composer-send-btn"
             disabled={!canSend}
-            whileHover={canSend ? { scale: 1.06 } : undefined}
+            whileHover={canSend ? { scale: 1.05 } : undefined}
             whileTap={canSend ? { scale: 0.95 } : undefined}
             title="Send message"
             aria-label="Send message"
           >
             {isLoading ? (
-              <Loader2 size={17} className="spin-icon" />
+              <Loader2 size={16} className="spin-icon" />
             ) : (
-              <SendHorizontal size={17} />
+              <SendHorizontal size={16} />
             )}
           </motion.button>
         </div>
@@ -167,7 +190,14 @@ export default function MessageInput({
 
       <div className="composer-hint">
         <span>Enter to send • Shift + Enter for new line</span>
-        <span>NOVA Voice &amp; Desktop Agent</span>
+        <button
+          type="button"
+          className="hud-mode-switch-btn"
+          onClick={onToggleContinuous}
+          title="Toggle Continuous auto-send vs Push-to-Talk"
+        >
+          Mode: {continuousMode ? "Continuous Voice" : "Push-to-Talk"}
+        </button>
       </div>
     </div>
   );

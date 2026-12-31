@@ -16,4 +16,17 @@ contextBridge.exposeInMainWorld("nova", {
   toggleCompact: () => ipcRenderer.invoke("window:toggle-compact"),
   toggleAlwaysOnTop: () => ipcRenderer.invoke("window:toggle-pin"),
   closeWindow: () => ipcRenderer.send("window:close"),
+  startWakeWord: (options) => ipcRenderer.invoke("wakeword:start", options),
+  stopWakeWord: () => ipcRenderer.invoke("wakeword:stop"),
+  getWakeWordStatus: () => ipcRenderer.invoke("wakeword:status"),
+  onWakeWordEvent: (callback) => {
+    if (typeof callback !== "function") {
+      return () => {};
+    }
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("nova:wakeword-event", listener);
+    return () => {
+      ipcRenderer.removeListener("nova:wakeword-event", listener);
+    };
+  },
 });

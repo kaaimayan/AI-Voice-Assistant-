@@ -4,7 +4,19 @@
     transform: translateY(0px);
   }
   50% {
-    transform: translateY(-7px);
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes orb-breathe {
+  0%,
+  100% {
+    transform: scale(0.97);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
   }
 }
 
@@ -15,7 +27,7 @@
     opacity: 0.85;
   }
   50% {
-    transform: scale(1.18);
+    transform: scale(1.16);
     opacity: 1;
   }
 }
@@ -42,6 +54,15 @@
   }
 }
 
+@keyframes spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
 .spin-icon {
   animation: spin-slow 1s linear infinite;
 }
@@ -57,6 +78,18 @@
   }
 }
 
+@keyframes hud-wave-bar {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
 @keyframes waveform-bounce {
   0%,
   100% {
@@ -66,5 +99,15 @@
   50% {
     height: 15px;
     opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

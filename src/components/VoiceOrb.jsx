@@ -2,6 +2,7 @@ import { VolumeX } from "lucide-react";
 
 const STATE_TEXT = {
   idle: "Ready",
+  standby: "Hey NOVA",
   listening: "Listening...",
   thinking: "Thinking...",
   speaking: "Speaking...",
@@ -16,7 +17,7 @@ export default function VoiceOrb({
   onClick,
 }) {
   const normalizedState = state === "responding" ? "speaking" : state;
-  const waveScale = 1 + Math.min(0.45, audioLevel * 0.45);
+  const waveScale = 1 + Math.min(0.42, audioLevel * 0.45);
 
   return (
     <div className={`voice-orb-hud is-${normalizedState}`}>
@@ -63,7 +64,7 @@ export default function VoiceOrb({
               <span
                 key={i}
                 style={{
-                  height: `${Math.max(4, Math.round(6 + audioLevel * 14 * mult))}px`,
+                  height: `${Math.max(4, Math.round(5 + audioLevel * 13 * mult))}px`,
                 }}
               />
             ))}
@@ -71,7 +72,7 @@ export default function VoiceOrb({
         )}
 
         {normalizedState === "speaking" && (
-          <div className="voice-waveform is-violet" aria-hidden="true">
+          <div className="voice-waveform is-emerald" aria-hidden="true">
             <span />
             <span />
             <span />
@@ -89,7 +90,7 @@ export default function VoiceOrb({
 
       {transcriptPreview && normalizedState === "listening" && (
         <span className="voice-transcript-pill" title={transcriptPreview}>
-          “{transcriptPreview}”
+          {transcriptPreview}
         </span>
       )}
     </div>

@@ -52,12 +52,44 @@ export default function MiniOrb() {
         type="button"
         className="nova-orb"
         onMouseDown={handleMouseDown}
-        title="Click to restore NOVA (drag to move)"
-        aria-label="Restore NOVA Assistant"
+        title="Click to restore N.O.V.A (drag to move)"
+        aria-label="Restore NOVA Voice Assistant"
       >
         <span className="orb-glow" aria-hidden="true" />
         <span className="orb-ring" aria-hidden="true" />
-        <span className="orb-core" aria-hidden="true" />
+        <span className="orb-inner-shell" aria-hidden="true">
+          <svg viewBox="0 0 200 72" className="orb-mesh-wave">
+            <path
+              d="M8,36 Q42,36 62,14 T110,36 T158,28 T192,36"
+              fill="none"
+              stroke="#22D3EE"
+              strokeWidth="3"
+              strokeOpacity="0.95"
+            />
+            <path
+              d="M8,36 Q45,36 68,20 T116,36 T160,32 T192,36"
+              fill="none"
+              stroke="#0055FF"
+              strokeWidth="2.5"
+              strokeOpacity="0.9"
+            />
+            <path
+              d="M8,36 Q48,36 74,26 T120,36 T164,34 T192,36"
+              fill="none"
+              stroke="#67E8F9"
+              strokeWidth="2"
+              strokeOpacity="0.78"
+            />
+            <path
+              d="M8,36 Q42,36 62,58 T110,36 T158,44 T192,36"
+              fill="none"
+              stroke="#22D3EE"
+              strokeWidth="2.5"
+              strokeOpacity="0.6"
+            />
+          </svg>
+          <span className="orb-mini-label">NOVA</span>
+        </span>
       </button>
     </div>
   );
