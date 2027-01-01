@@ -9,18 +9,18 @@ import { playWakeChime, useVoice } from "./hooks/useVoice";
 import { useWakeWord } from "./hooks/useWakeWord";
 import { windowActions } from "./services/chatService";
 
-const WAKE_THRESHOLD_KEY = "nova_wake_threshold";
+const WAKE_THRESHOLD_KEY = "nova_wake_threshold_v2";
 
 function loadInitialThreshold() {
   try {
     const raw = Number(localStorage.getItem(WAKE_THRESHOLD_KEY));
-    if (Number.isFinite(raw) && raw >= 0.15 && raw <= 0.95) {
+    if (Number.isFinite(raw) && raw >= 0.1 && raw <= 0.95) {
       return raw;
     }
   } catch {
     // Ignore storage read failures
   }
-  return 0.5;
+  return 0.25;
 }
 
 function isStopNovaCommand(text) {
@@ -437,8 +437,8 @@ function NovaWorkspace() {
                   </div>
                   <input
                     type="range"
-                    min="0.25"
-                    max="0.85"
+                    min="0.10"
+                    max="0.80"
                     step="0.05"
                     value={wakeThreshold}
                     onChange={(e) => setWakeThreshold(Number(e.target.value))}

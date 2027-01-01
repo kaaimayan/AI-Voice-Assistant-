@@ -171,8 +171,8 @@ async function startWakeWord(options = {}) {
   const rawThreshold = Number(options?.threshold);
   const threshold =
     Number.isFinite(rawThreshold)
-      ? Math.min(0.95, Math.max(0.15, Math.round(rawThreshold * 100) / 100))
-      : 0.5;
+      ? Math.min(0.95, Math.max(0.1, Math.round(rawThreshold * 100) / 100))
+      : 0.25;
 
   if (wakeWordStopPromise) {
     await wakeWordStopPromise;
@@ -519,6 +519,9 @@ function registerIpcHandlers() {
     if (!mainWindow || mainWindow.isDestroyed()) {
       createMainWindow();
       return;
+    }
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
     }
     mainWindow.show();
     mainWindow.focus();
